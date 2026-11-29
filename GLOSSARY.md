@@ -11,7 +11,7 @@ One kind of thing from one kind of source, shown or hidden as a whole, with its 
 _Avoid_: Overlay, dataset, category
 
 **Theme**:
-A heading under which related Layers are listed: Orbit, Places, Energy, Roads, Traffic, Weather, Hazards, Unrest, Conflict or Imported. Traffic is the Theme of vehicles shown moving, such as aircraft and ships; what is happening on the roads themselves belongs to Roads. Weather is the Theme of pictures of the sky and sea; an earthquake, a storm or an official warning belongs to Hazards.
+A heading under which related Layers are listed: Orbit, Places, Emergency, Support, Energy, Roads, Traffic, Weather, Hazards, Unrest, Conflict or Imported. Traffic is the Theme of vehicles shown moving, such as aircraft and ships; what is happening on the roads themselves belongs to Roads. Weather is the Theme of pictures of the sky and sea; an earthquake, a storm or an official warning belongs to Hazards. Emergency is the Theme of places to turn to when something has gone wrong; what has gone wrong belongs to Hazards, Unrest or Conflict.
 _Avoid_: Group, category, folder, section
 
 **Feature**:
@@ -33,6 +33,14 @@ _Avoid_: Provider, feed, API
 **Listing**:
 A file of Features for one Layer that a Source itself publishes and keeps replacing as things change, fetched by the app as it is.
 _Avoid_: Feed, endpoint, API
+
+**Emergency Service**:
+A fixed place to go to, or to ring, when something has gone wrong: a hospital, a police station, a fire station, an ambulance station, a pharmacy, a vet, a defibrillator, or an embassy or consulate. It is shown as mapped, which says nothing of whether it is open or can help at this moment.
+_Avoid_: First responder, emergency (for the place), facility
+
+**Support Service**:
+A place that someone short of food, shelter or money can walk into and that publishes its own address: a food bank, a free meal, a shelter, a day centre, or somewhere public to drink, wash or use a toilet. Never a refuge whose address is kept private, and never anywhere people live or sleep rough.
+_Avoid_: Homeless service, charity, welfare, aid (which Orion keeps for disaster relief)
 
 **Fire Detection**:
 A hot spot on the ground seen by a satellite's instrument, about a kilometre across. It may be a wildfire, a planned burn, a gas flare or a volcano, so it is never called a fire outright.

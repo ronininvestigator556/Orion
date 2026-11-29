@@ -10,6 +10,8 @@ Orion is growing from a satellite tracker into a layered map of public informati
 
 **Amended again 2026-11-25**, for armed conflict. Who is fighting whom is the substance of a war, so a conflict shows its parties, the states and armed groups, as a curated Source names them, with the death tolls that Source estimates. That is a different matter from the protests above, whose news-derived Source guesses at organisations and often guesses wrong.
 
+**Amended 2026-11-29**, for Support Services. Orion is to show where someone short of food or shelter can find help. Those are places, but some places say something about the people in them. We decided that a Support Service is shown only if a person walks into it and it publishes its own address. A refuge for people fleeing abuse keeps its address private for their safety, so it is never shown, even where a volunteer has mapped one. Nor is anywhere people live: a camp, a place people sleep rough, a care home, a group home or a children's home.
+
 ## Consequences
 
 - Any Feature can be selected and shows what its source publishes about it. That is the limit.
@@ -17,4 +19,5 @@ Orion is growing from a satellite tracker into a layered map of public informati
 - An event shows nothing about the individuals in it: no participants' or organisers' names, no photographs, no social media posts, even where a Source publishes them.
 - Orion does not follow a person from one event to the next, or keep a history of one.
 - Nor does it follow a particular military unit, ship or aircraft as it moves. Military activity is shown where its own government publishes it as a warning to others, such as a sea area closed for missile firing. An aircraft that broadcasts its position appears among the flights like any other, and nothing singles it out.
+- A place is left out when showing it would show where particular people live or shelter, whatever its Source publishes: refuges, camps and homes of every kind.
 - A request for such a feature is out of scope for this project, not a prioritisation question.
