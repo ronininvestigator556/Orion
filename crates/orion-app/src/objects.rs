@@ -6,6 +6,26 @@ use glam::{Mat4, Vec3};
 /// Radius of a dot in logical points; multiplied by the display's scale factor for pixels.
 pub const DOT_RADIUS_POINTS: f32 = 1.5;
 
+/// Dots are sized to be told apart on a whole hemisphere. Close to the ground there
+/// are few of them in view and a street map behind them, where a dot that small is
+/// lost; so from `GROW_FROM_KM` above the ground down to `GROWN_BY_KM` they grow to
+/// `GROWN` times the usual size.
+const GROW_FROM_KM: f32 = 60.0;
+const GROWN_BY_KM: f32 = 8.0;
+const GROWN: f32 = 2.5;
+/// Earth's mean radius in kilometres, the unit a camera's distance is measured in.
+const EARTH_RADIUS_KM: f32 = 6_371.0;
+
+/// How many times its usual size a dot is drawn when the camera is `camera_distance`
+/// Earth radii from Earth's centre.
+pub fn close_up_growth(camera_distance: f32) -> f32 {
+    let altitude_km = (camera_distance - 1.0) * EARTH_RADIUS_KM;
+    let nearness = ((GROW_FROM_KM - altitude_km) / (GROW_FROM_KM - GROWN_BY_KM)).clamp(0.0, 1.0);
+    // Eased at both ends, so the growth is not seen to start or stop.
+    let eased = nearness * nearness * (3.0 - 2.0 * nearness);
+    1.0 + (GROWN - 1.0) * eased
+}
+
 /// One dot. The order of instances is the caller's, so an instance's index can identify
 /// the Feature it stands for.
 #[repr(C)]
@@ -80,7 +100,8 @@ struct Uniforms {
     camera_position: [f32; 3],
     dot_radius: f32,
     viewport: [f32; 2],
-    _padding: [f32; 2],
+    rimmed: f32,
+    _padding: f32,
 }
 
 /// The camera and screen facts the dots need each frame.
@@ -91,6 +112,8 @@ pub struct View {
     pub viewport: [u32; 2],
     /// Pixels per logical point.
     pub scale_factor: f32,
+    /// How many times the usual size dots are drawn: see [`close_up_growth`].
+    pub dot_growth: f32,
 }
 
 pub struct Objects {
@@ -195,9 +218,11 @@ impl Objects {
         let uniforms = Uniforms {
             view_projection: view.view_projection.to_cols_array_2d(),
             camera_position: view.camera_position.to_array(),
-            dot_radius: DOT_RADIUS_POINTS * view.scale_factor,
+            dot_radius: DOT_RADIUS_POINTS * view.scale_factor * view.dot_growth,
             viewport: view.viewport.map(|pixels| pixels as f32),
-            _padding: [0.0; 2],
+            // Fully rimmed once the dots are fully grown.
+            rimmed: ((view.dot_growth - 1.0) / (GROWN - 1.0)).clamp(0.0, 1.0),
+            _padding: 0.0,
         };
         queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
 
@@ -228,5 +253,36 @@ impl Objects {
         let used_bytes = self.count as u64 * size_of::<Instance>() as u64;
         pass.set_vertex_buffer(0, buffer.slice(..used_bytes));
         pass.draw(0..4, 0..self.count);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A camera's distance from Earth's centre when it is this far above the ground.
+    fn above(kilometres: f32) -> f32 {
+        1.0 + kilometres / EARTH_RADIUS_KM
+    }
+
+    #[test]
+    fn dots_keep_their_size_until_the_view_is_close_to_the_ground() {
+        for kilometres in [20_000.0, 2_000.0, 200.0, GROW_FROM_KM] {
+            assert_eq!(close_up_growth(above(kilometres)), 1.0, "{kilometres} km");
+        }
+    }
+
+    #[test]
+    fn dots_grow_steadily_on_the_way_down_and_then_stop() {
+        let mut last = 1.0;
+        for kilometres in [50.0, 40.0, 30.0, 20.0, 10.0] {
+            let growth = close_up_growth(above(kilometres));
+            assert!(growth > last, "{kilometres} km: {growth} after {last}");
+            last = growth;
+        }
+        for kilometres in [GROWN_BY_KM, 3.0, 1.5] {
+            let growth = close_up_growth(above(kilometres));
+            assert!((growth - GROWN).abs() < 0.02, "{kilometres} km: {growth}");
+        }
     }
 }

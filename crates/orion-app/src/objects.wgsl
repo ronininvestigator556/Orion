@@ -8,6 +8,9 @@ struct Uniforms {
     dot_radius: f32,
     // Size of the drawing area, in pixels.
     viewport: vec2<f32>,
+    // From 0, far from the ground, to 1, close to it, where dots lie on a street map
+    // and are drawn hard-edged with a dark rim so that they stand out from it.
+    rimmed: f32,
 }
 
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
@@ -19,6 +22,8 @@ struct VertexOutput {
     @location(1) color: vec4<f32>,
     // 1 for the selected Feature, which is drawn as a ring around a dot.
     @location(2) @interpolate(flat) selected: u32,
+    // How far the dot is drawn hard-edged with a dark rim, from 0 to 1.
+    @location(3) @interpolate(flat) rimmed: f32,
 }
 
 // Bit flags for how a dot is marked. These must match the constants in objects.rs.
@@ -67,6 +72,7 @@ fn vs_main(
     out.offset = vec2<f32>(f32(vertex_index & 1u), f32(vertex_index >> 1u)) * 2.0 - 1.0;
     out.color = color;
     out.selected = 0u;
+    out.rimmed = uniforms.rimmed;
 
     var radius = uniforms.dot_radius;
     // Eight bits above the flags hold the dot's size in sixteenths of the usual one.
@@ -117,5 +123,13 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let ring = smoothstep(0.7, 0.8, distance) * (1.0 - smoothstep(0.9, 1.0, distance));
         coverage = max(dot, ring);
     }
-    return vec4<f32>(in.color.rgb, in.color.a * coverage);
+    var color = in.color.rgb;
+    if in.selected == 0u && in.rimmed > 0.0 {
+        // A disc of the dot's colour inside a dark rim, both with hard edges.
+        let disc = 1.0 - smoothstep(0.62, 0.72, distance);
+        let whole = 1.0 - smoothstep(0.9, 1.0, distance);
+        color = mix(color, mix(vec3<f32>(0.01), color, disc), in.rimmed);
+        coverage = mix(coverage, whole, in.rimmed);
+    }
+    return vec4<f32>(color, in.color.a * coverage);
 }

@@ -20,7 +20,7 @@ A sidebar lists the Layers under their Themes, each with a switch, a filter and 
 - **Conflict.** Armed Conflicts: one mark for each conflict in each country it is fought in, naming its sides and sized by how many died, for a view of where the world's fighting is. Beneath them, Conflict Events: each recorded incident, as fighting involving a state, fighting between armed groups, or an attack on civilians. Both are three to eight weeks behind, because their Source checks what it records. And Airspace Warnings: the countries whose airspace Europe's aviation safety agency warns airlines about because of a conflict.
 - **Imported.** A file of your own places: drop a GeoJSON, KML or CSV file on the window, or give its path in the sidebar. It is read where it is and sent nowhere.
 
-A search box looks across every Layer that is on. From far away a Layer of many places gathers into Clusters, each showing how many places it stands for; clicking one moves in on it.
+A search box looks across every Layer that is on. From far away a Layer of many places gathers into Clusters, each showing how many places it stands for; clicking one moves in on it. Close to the ground, where the street map is behind them, dots grow and gain a dark rim so that they stand out from it.
 
 A Simulation Clock pauses, speeds up, reverses or jumps the moment on show, within two weeks of now. Satellites follow it anywhere; earthquakes and the weather pictures follow it back as far as their Sources keep them; live Layers such as flights show only the present, and say so when the clock is elsewhere. The View panel switches between Earth-Fixed View and Star-Fixed View and turns on Follow Mode, which keeps a selected satellite, flight or ship centred.
 

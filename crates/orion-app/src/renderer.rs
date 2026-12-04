@@ -420,6 +420,7 @@ impl Renderer {
             camera_position: scene.camera_position,
             viewport,
             scale_factor,
+            dot_growth: 1.0,
         };
         self.globe
             .update(&self.queue, scene.view_projection, scene.sun_direction);
@@ -504,8 +505,13 @@ impl Renderer {
         }
         self.clusters
             .update(&self.device, &self.queue, &view, scene.clusters);
+        // Clusters carry a number and keep their size; single dots grow close to the ground.
+        let close_up = View {
+            dot_growth: crate::objects::close_up_growth(scene.camera_position.length()),
+            ..view
+        };
         self.objects
-            .update(&self.device, &self.queue, &view, scene.objects);
+            .update(&self.device, &self.queue, &close_up, scene.objects);
 
         let raw_input = match &mut self.target {
             Target::Window { window, input, .. } => input.take_egui_input(window),
