@@ -2,7 +2,7 @@
 OpenStreetMap.
 
 OpenStreetMap's query service must not be used as the backend of an app, so Orion
-never queries it. This script does, a handful of times, from a scheduled job in the
+never queries it. This script does, a few dozen times, from a scheduled job in the
 repository (see .github/workflows/extracts.yml), and the job publishes what it writes.
 Every copy of Orion downloads those files instead.
 
@@ -29,6 +29,7 @@ which keeps a point to about four characters.
 import datetime
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -53,7 +54,7 @@ ENDPOINTS = [
 RETRY_WAITS = (60, 120, 240, 480)
 # Seconds a query service may spend on one query. This script waits a minute longer
 # than that before taking a service that has gone quiet for one that will not answer.
-QUERY_SECONDS = 300
+QUERY_SECONDS = 600
 # A pause between queries, out of courtesy to a free public service.
 PAUSE_SECONDS = 20
 
@@ -215,6 +216,175 @@ def pipeline(tags):
     ]
 
 
+def address(tags):
+    """A place's street address as far as it is recorded, on one line."""
+    street = " ".join(part for part in (first(tags, "addr:housenumber"), first(tags, "addr:street")) if part)
+    town = first(tags, "addr:city", "addr:town", "addr:village", "addr:place")
+    return ", ".join(part for part in (street or first(tags, "addr:full"), town) if part)
+
+
+def in_english(tags):
+    """The place's name in English, where it has one that differs from its own name."""
+    english = first(tags, "name:en")
+    return english if english and english != first(tags, "name") else ""
+
+
+def reach(tags, website=True):
+    """How to find and reach a place: the rows every Emergency Service ends with."""
+    return [
+        ("Address", address(tags)),
+        ("Phone", first(tags, "phone", "contact:phone")),
+        ("Website", first(tags, "website", "contact:website") if website else ""),
+        ("Opening hours", first(tags, "opening_hours")),
+    ]
+
+
+def always_open(tags):
+    return first(tags, "opening_hours").replace(" ", "") == "24/7"
+
+
+def words(text):
+    """A tag's value as words: `consulate_general;visa` reads `consulate general, visa`."""
+    return ", ".join(part.strip().replace("_", " ") for part in text.split(";") if part.strip())
+
+
+def hospital(tags):
+    emergency = first(tags, "emergency").lower()
+    kind, says = {"yes": (0, "Yes"), "no": (2, "No")}.get(emergency, (1, "Not recorded"))
+    return kind, first(tags, "name", "name:en") or "Hospital", [
+        ("Emergency department", says),
+        ("In English", in_english(tags)),
+        ("Operator", first(tags, "operator")),
+        ("Speciality", words(first(tags, "healthcare:speciality"))),
+        ("Beds", first(tags, "beds")),
+        *reach(tags),
+    ]
+
+
+def station(label):
+    """Describes a police, fire or ambulance station, which differ only in what they are called."""
+
+    def describe(tags):
+        return 0, first(tags, "name", "name:en") or label, [
+            ("In English", in_english(tags)),
+            ("Operator", first(tags, "operator")),
+            *reach(tags),
+        ]
+
+    return describe
+
+
+def read_countries():
+    """The names of countries by their two-letter codes, from the table Orion carries."""
+    table = Path(__file__).resolve().parent.parent / "crates" / "orion-data" / "data" / "countries.tsv"
+    names = {}
+    for line in table.read_text(encoding="utf-8").splitlines():
+        fields = line.split("\t")
+        if len(fields) >= 3 and not line.startswith("#"):
+            # The short form is what a post is named with: "Embassy of the United States".
+            names[fields[0]] = fields[2].removesuffix(" of America")
+    return names
+
+
+COUNTRIES = read_countries()
+# Finds the countries spoken of in a name, longest first so that a country whose name
+# holds another's is found whole.
+COUNTRY_NAMES = re.compile(
+    r"\b(" + "|".join(re.escape(name.lower()) for name in sorted(COUNTRIES.values(), key=len, reverse=True)) + r")\b"
+)
+# What OpenStreetMap calls each kind of diplomatic post, by Orion's classes.
+POST_KINDS = {"embassy": (0, "Embassy"), "consulate": (1, "Consulate")}
+
+
+# Words that mark a post as where a diplomat lives. Those are homes, and are left out
+# (ADR 0002).
+RESIDENCES = ("residence", "residential", "résidence", "residencia", "residenz", "residência")
+
+
+def finer_kind(value):
+    """What kind of embassy or consulate a post is, such as `consulate general`, where
+    its tag says so in OpenStreetMap's own keywords and not in free text."""
+    for part in value.split(";"):
+        part = part.strip()
+        if part and part not in ("yes", "no") and part.replace("_", "").isascii() and part.replace("_", "").islower():
+            return part.replace("_", " ").capitalize()
+    return ""
+
+
+def diplomatic_post(tags):
+    post = first(tags, "diplomatic") or ("embassy" if tags.get("amenity") == "embassy" else "")
+    kind, label = POST_KINDS.get(post, (2, "Diplomatic post"))
+    finer = finer_kind(first(tags, post) if kind != 2 else post)
+    name = first(tags, "name", "name:en")
+    said = " ".join((post, finer, name, first(tags, "name:en"))).lower()
+    if any(word in said for word in RESIDENCES):
+        return None
+    # Several countries share some posts; each is named.
+    senders = [
+        COUNTRIES.get(code.strip().upper(), code.strip())
+        for code in first(tags, "country").split(";")
+        if code.strip()
+    ]
+    # The tag is meant for the country a post speaks for, but some mappers put the
+    # country it stands in. A name that speaks of other countries and not that one
+    # gives the mistake away, and then nothing is said of whom the post represents.
+    named = {country.lower() for country in COUNTRY_NAMES.findall(said)}
+    if named and not named & {country.lower() for country in senders}:
+        senders = []
+    represents = ", ".join(senders)
+    if not name:
+        name = f"{label}, {represents}" if represents else label
+    elif represents and senders[0].lower() not in name.lower():
+        # So that a search for a country finds its posts whatever language they are named in.
+        name = f"{name} ({represents})"
+    return kind, name, [
+        ("Kind", finer or label),
+        ("Represents", represents),
+        ("In English", in_english(tags)),
+        *reach(tags),
+    ]
+
+
+def vet(tags):
+    around_the_clock = always_open(tags)
+    takes_emergencies = first(tags, "emergency").lower() == "yes"
+    says = "Open around the clock" if around_the_clock else "Marked as taking emergencies" if takes_emergencies else ""
+    return 0 if says else 1, first(tags, "name", "name:en") or "Vet", [
+        ("Emergencies", says),
+        *reach(tags),
+    ]
+
+
+def pharmacy(tags):
+    dispensing = {"yes": "Yes", "no": "No"}.get(first(tags, "dispensing").lower(), "")
+    name = first(tags, "name", "name:en", "brand", "operator") or "Pharmacy"
+    return 0 if always_open(tags) else 1, name, [
+        ("Dispenses prescriptions", dispensing),
+        *reach(tags, website=False),
+    ]
+
+
+# Who may use a defibrillator, by Orion's classes.
+DEFIBRILLATOR_ACCESS = {
+    "yes": (0, "Anyone"), "public": (0, "Anyone"), "permissive": (0, "Anyone"),
+    "customers": (2, "Customers only"), "private": (2, "Private"), "no": (2, "Private"),
+    "employees": (2, "Staff only"),
+}
+
+
+def defibrillator(tags):
+    kind, access = DEFIBRILLATOR_ACCESS.get(first(tags, "access").lower(), (1, ""))
+    indoors = {"yes": "Yes", "no": "No"}.get(first(tags, "indoor").lower(), "")
+    return kind, first(tags, "name") or "Defibrillator", [
+        ("Where", first(tags, "defibrillator:location:en", "defibrillator:location")),
+        ("Indoors", indoors),
+        ("Who may use it", access),
+        ("Kept by", first(tags, "operator")),
+        ("Opening hours", first(tags, "opening_hours")),
+        ("Phone", first(tags, "emergency:phone", "phone", "contact:phone")),
+    ]
+
+
 MILITARY_KINDS = {"base": (0, "Military base"), "airfield": (1, "Military airfield"), "naval_base": (2, "Naval base")}
 
 
@@ -274,7 +444,23 @@ EXTRACTS = {
         '["substance"~"^(gas|natural_gas|lng|cng|oil|crude_oil|petroleum|fuel|refined_products|ngl|hydrocarbons)$"];',
         pipeline,
     ),
+    # Emergency Services. Each is every place of its kind that anyone has mapped.
+    "hospitals": ('nwr["amenity"="hospital"];', hospital),
+    "police_stations": ('nwr["amenity"="police"];', station("Police station")),
+    "fire_stations": ('nwr["amenity"="fire_station"];', station("Fire station")),
+    "ambulance_stations": ('nwr["emergency"="ambulance_station"];', station("Ambulance station")),
+    # `amenity=embassy` is the older way of mapping one, still on some.
+    "diplomatic_posts": ('nwr["office"="diplomatic"];nwr["amenity"="embassy"];', diplomatic_post),
+    "vets": ('nwr["amenity"="veterinary"];', vet),
+    "pharmacies": ('nwr["amenity"="pharmacy"];', pharmacy),
+    "defibrillators": ('nwr["emergency"="defibrillator"];', defibrillator),
 }
+
+# Extracts of a hundred thousand places and more. Asked for whole, they take a query
+# service longer than it allows on a busy day, so they are asked for in bands of
+# longitude, west to east, narrowest across Europe where the most is mapped.
+IN_BANDS = {"hospitals", "police_stations", "fire_stations", "pharmacies", "defibrillators"}
+BANDS = ((-180, -30), (-30, 5), (5, 15), (15, 45), (45, 180))
 
 # Extracts whose places are routes: their lines are fetched and kept.
 ROUTES = {"pipelines"}
@@ -331,14 +517,35 @@ def encode_line(points):
     return "".join(text)
 
 
-def query(selection, with_lines=False):
-    """Asks the query service for every place a selection matches, with a point for
-    each, or its whole line when `with_lines` is set."""
+class CutShort(Exception):
+    """A query service ran out of time or room and answered with part of what was asked."""
+
+
+def whole_answer(document):
+    """The places in a query service's answer, unless it says the answer was cut short.
+
+    A service that runs out of time sends what it had found so far, with a remark. Taking
+    that for the whole answer would publish a Layer with half its places gone.
+    """
+    if document.get("remark"):
+        raise CutShort(" ".join(str(document["remark"]).split()))
+    return document["elements"]
+
+
+def query_text(selection, with_lines=False, band=None):
+    """The query for every place a selection matches, with a point for each, or its
+    whole line when `with_lines` is set; within `band`, a west and an east longitude,
+    when one is given."""
     shape = "geom" if with_lines else "center"
-    text = f"[out:json][timeout:{QUERY_SECONDS}];({selection});out {shape} tags qt;"
+    within = f"[bbox:-90,{band[0]},90,{band[1]}]" if band else ""
+    return f"[out:json][timeout:{QUERY_SECONDS}]{within};({selection});out {shape} tags qt;"
+
+
+def query(selection, with_lines=False, band=None):
+    """Asks the query services, in turn and again after a wait, until one answers in full."""
+    text = query_text(selection, with_lines, band)
     contact = os.environ.get("ORION_EXTRACTS_CONTACT", "").strip()
     agent = "orion-extracts/1" + (f" ({contact})" if contact else "")
-    document = None
     for wait in (*RETRY_WAITS, None):
         for endpoint in ENDPOINTS:
             request = urllib.request.Request(
@@ -346,28 +553,36 @@ def query(selection, with_lines=False):
                 data=urllib.parse.urlencode({"data": text}).encode(),
                 headers={"User-Agent": agent},
             )
+            host = urllib.parse.urlsplit(endpoint).netloc
             try:
                 with urllib.request.urlopen(request, timeout=QUERY_SECONDS + 60) as response:
-                    document = json.load(response)
-                break
+                    return whole_answer(json.load(response))
             except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
-                host = urllib.parse.urlsplit(endpoint).netloc
                 print(f"{host} did not answer ({error})", flush=True)
-        if document is not None:
-            break
+            except CutShort as error:
+                print(f"{host} gave up part way ({error})", flush=True)
         if wait is None:
-            raise RuntimeError("no query service answered")
+            raise RuntimeError("no query service answered in full")
         print(f"trying again in {wait} s", flush=True)
         time.sleep(wait)
-    if "remark" in document and not document.get("elements"):
-        raise RuntimeError(document["remark"])
-    return document["elements"]
+
+
+def places(layer, selection):
+    """Every place of an Extract, asked for in one query, or band by band if it is large."""
+    if layer not in IN_BANDS:
+        yield from query(selection, with_lines=layer in ROUTES)
+        return
+    for number, band in enumerate(BANDS):
+        if number:
+            time.sleep(PAUSE_SECONDS)
+        # A place that lies across two bands comes back in both, and is kept once.
+        yield from query(selection, band=band)
 
 
 def build(layer, folder):
     selection, describe = EXTRACTS[layer]
     lines = {}
-    for element in query(selection, with_lines=layer in ROUTES):
+    for element in places(layer, selection):
         line = ""
         point = element.get("center", element)
         if layer in ROUTES:
@@ -381,7 +596,11 @@ def build(layer, folder):
         if "lat" not in point or "lon" not in point:
             continue
         identity = f"{element['type'][0]}{element['id']}"
-        kind, name, details, *size = describe(element.get("tags", {}))
+        described = describe(element.get("tags", {}))
+        # A place the Layer is not to show, such as somebody's home.
+        if described is None:
+            continue
+        kind, name, details, *size = described
         pairs = "|".join(f"{label}={clean(value)}" for label, value in details if value)
         size = f"{size[0]:g}" if size and size[0] else ""
         lines[identity] = (

@@ -10,6 +10,10 @@ use crate::time::JulianDate;
 pub enum Theme {
     Orbit,
     Places,
+    /// Places to turn to when something has gone wrong.
+    Emergency,
+    /// Places that help someone short of food, shelter or money.
+    Support,
     Energy,
     /// What is happening on the roads themselves: incidents and congestion.
     Roads,
@@ -28,9 +32,11 @@ pub enum Theme {
 
 impl Theme {
     /// Every Theme, in the order they are listed.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 12] = [
         Self::Orbit,
         Self::Places,
+        Self::Emergency,
+        Self::Support,
         Self::Energy,
         Self::Roads,
         Self::Traffic,
@@ -45,6 +51,8 @@ impl Theme {
         match self {
             Self::Orbit => "Orbit",
             Self::Places => "Places",
+            Self::Emergency => "Emergency",
+            Self::Support => "Support",
             Self::Energy => "Energy",
             Self::Roads => "Roads",
             Self::Traffic => "Traffic",
@@ -134,8 +142,18 @@ mod tests {
         assert_eq!(
             names,
             [
-                "Orbit", "Places", "Energy", "Roads", "Traffic", "Weather", "Hazards", "Unrest",
-                "Conflict", "Imported"
+                "Orbit",
+                "Places",
+                "Emergency",
+                "Support",
+                "Energy",
+                "Roads",
+                "Traffic",
+                "Weather",
+                "Hazards",
+                "Unrest",
+                "Conflict",
+                "Imported"
             ]
         );
     }

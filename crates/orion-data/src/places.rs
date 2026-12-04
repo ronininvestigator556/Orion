@@ -122,8 +122,9 @@ macro_rules! extract_url {
         )
     };
 }
+pub(crate) use extract_url;
 
-const fn extract(url: &'static str, cache_name: &'static str) -> Listing {
+pub(crate) const fn extract(url: &'static str, cache_name: &'static str) -> Listing {
     Listing {
         source: "OpenStreetMap",
         url,

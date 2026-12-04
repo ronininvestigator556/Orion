@@ -9,6 +9,7 @@ mod cache;
 pub mod conflict;
 pub mod countries;
 pub mod disasters;
+pub mod emergency;
 pub mod hazards;
 pub mod import;
 pub mod listing;

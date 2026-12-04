@@ -12,6 +12,7 @@ A sidebar lists the Layers under their Themes, each with a switch, a filter and 
 
 - **Orbit.** About 29,000 Tracked Objects at their computed Positions. Click one for its details, including its owner and where and when it was launched, with its Orbit Path and optionally its Ground Track. Filter by kind, Orbit Regime and Group, such as weather satellites or Starlink.
 - **Places.** Airports, licence plate cameras, data centres and military sites.
+- **Emergency.** Emergency Services, as OpenStreetMap's volunteers have mapped them worldwide: hospitals, with those known to have an emergency department standing out; police, fire and ambulance stations; embassies and consulates, each saying which country it represents; vets and pharmacies, with those marked open around the clock standing out; and defibrillators. Where they are recorded, each gives its address, phone number and opening hours. None of it says whether a place is open or can help at this moment, so ring ahead, and in an emergency ring the local emergency number.
 - **Energy.** Power plants by what they run on, pipelines drawn as their routes, refineries and oil sites, offshore platforms, mines by what they dig, and dams.
 - **Roads.** Road Incidents, a country at a time: accidents, closures and roadworks on the roads the French state runs, traffic announcements and roadworks in Finland, and work zones under way in the U.S. states that publish theirs. Each says what it leaves out: France has no toll motorways, and no U.S. state publishes its accidents.
 - **Traffic.** Flights around the middle of the view, refreshed every few minutes and moved along their headings in between. Ships in the northern Baltic, the one sea whose ships are published for anyone to use without a key.
@@ -82,7 +83,7 @@ cargo run -- --at 48.85,2.35,200 --snapshot paris.png --wait 15
 
 ## Extracts
 
-Places taken from OpenStreetMap reach the app as Extracts: one small file per Layer, attached to the release named `extracts`. OpenStreetMap's query service must not be used as an app's backend, so the app never asks it anything. The Extracts workflow does, a handful of times each Monday, by running `tools/make_extracts.py`, and replaces the files on that release. It can also be started by hand from the Actions page, which is how the files come to exist the first time. Until then those Layers report that their Source cannot be reached.
+Places taken from OpenStreetMap reach the app as Extracts: one small file per Layer, attached to the release named `extracts`. OpenStreetMap's query service must not be used as an app's backend, so the app never asks it anything. The Extracts workflow does, a few dozen times each Monday, by running `tools/make_extracts.py`, and replaces the files on that release. The largest Extracts, such as pharmacies, are asked for in five bands of longitude, because a query for the whole world at once is more than a busy query service will finish. It can also be started by hand from the Actions page, which is how the files come to exist the first time. Until then those Layers report that their Source cannot be reached.
 
 To build the Extracts on your own computer, for instance to try a new one:
 
@@ -133,7 +134,7 @@ Every download carries `THIRD-PARTY-LICENSES.html`, the licences of the crates c
 - Streamed imagery: Blue Marble, the Landsat WELD composite and the weather pictures (VIIRS true colour, GOES and Himawari, IMERG precipitation, MUR sea surface temperature), provided by NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS).
 - Borders, roads and place names: made with [Natural Earth](https://www.naturalearthdata.com), free vector map data in the public domain.
 - Airports: [OurAirports](https://ourairports.com), released into the public domain.
-- Licence plate cameras, data centres, military sites and every Layer under Energy: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the Open Database Licence. That licence, not the code's, covers the Extracts.
+- Licence plate cameras, data centres, military sites and every Layer under Emergency and Energy: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the Open Database Licence. That licence, not the code's, covers the Extracts.
 - Flights: [adsb.lol](https://adsb.lol), open data from volunteers' receivers, under the Open Database Licence.
 - Ships: Fintraffic / [digitraffic.fi](https://www.digitraffic.fi/en/marine-traffic/), under the Creative Commons Attribution 4.0 licence.
 - Earthquakes: the U.S. Geological Survey's Earthquake Hazards Program.
