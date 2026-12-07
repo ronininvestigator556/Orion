@@ -1,5 +1,8 @@
 """Tests for make_extracts.py. Run with: python3 -m unittest discover tools"""
 
+import contextlib
+import http.client
+import io
 import os
 import sys
 import unittest
@@ -160,6 +163,39 @@ class Answers(unittest.TestCase):
             extracts.whole_answer(partial)
         with self.assertRaises(extracts.CutShort):
             extracts.whole_answer({"elements": [], "remark": "runtime error: out of memory"})
+
+    def test_an_answer_that_breaks_off_part_way_is_asked_for_again(self):
+        # What happened to vets on 2026-12-04: the connection dropped 18 MB into the answer.
+        class Answer:
+            def __init__(self, broken):
+                self.broken = broken
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+            def read(self, *_):
+                if self.broken:
+                    raise http.client.IncompleteRead(b'{"elements": [')
+                return b'{"elements": [{"type": "node", "id": 7}]}'
+
+        asked = []
+
+        def open_it(request, timeout=None):
+            asked.append(request.full_url)
+            return Answer(broken=len(asked) == 1)
+
+        real, extracts.urllib.request.urlopen = extracts.urllib.request.urlopen, open_it
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                found = extracts.query('nwr["amenity"="veterinary"];')
+        finally:
+            extracts.urllib.request.urlopen = real
+        self.assertEqual(found, [{"type": "node", "id": 7}])
+        self.assertEqual(asked, list(extracts.ENDPOINTS[:2]))
+        self.assertIn("did not answer", said.getvalue())
 
     def test_a_large_extract_is_asked_for_in_bands_that_cover_the_world_once(self):
         whole = extracts.query_text('nwr["amenity"="pharmacy"];')

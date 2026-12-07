@@ -27,12 +27,12 @@ which keeps a point to about four characters.
 """
 
 import datetime
+import http.client
 import json
 import os
 import re
 import sys
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -557,7 +557,9 @@ def query(selection, with_lines=False, band=None):
             try:
                 with urllib.request.urlopen(request, timeout=QUERY_SECONDS + 60) as response:
                     return whole_answer(json.load(response))
-            except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
+            # OSError takes in a refusal, a timeout and a dropped connection; the other
+            # two are an answer that broke off part way through being read.
+            except (OSError, http.client.HTTPException, json.JSONDecodeError) as error:
                 print(f"{host} did not answer ({error})", flush=True)
             except CutShort as error:
                 print(f"{host} gave up part way ({error})", flush=True)
